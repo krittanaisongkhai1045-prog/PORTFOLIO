@@ -552,14 +552,14 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
           <input type="radio" name="fw-dest" value="expense" id="fw-r-exp" style="accent-color:var(--r);width:16px;height:16px">
           <div>
             <div style="font-weight:600;font-size:13px">🛍️ นำไปใช้จ่าย</div>
-            <div style="font-size:10px;color:var(--muted)">บันทึกเป็นรายจ่ายในหน้าเงินสำรองอัตโนมัติ</div>
+            <div style="font-size:10px;color:var(--muted)">บันทึกเฉพาะใน FX — ไม่กระทบเงินสำรอง</div>
           </div>
         </label>
         <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border2);border-radius:var(--rads);cursor:pointer" onclick="setFwDest('none')">
           <input type="radio" name="fw-dest" value="none" id="fw-r-none" checked style="accent-color:var(--muted);width:16px;height:16px">
           <div>
             <div style="font-weight:600;font-size:13px">📋 บันทึกการถอนอย่างเดียว</div>
-            <div style="font-size:10px;color:var(--muted)">ไม่เพิ่มข้อมูลในส่วนอื่น</div>
+            <div style="font-size:10px;color:var(--muted)">บันทึกเฉพาะใน FX — ไม่กระทบเงินสำรอง</div>
           </div>
         </label>
       </div>
@@ -1620,22 +1620,18 @@ function saveFw(){
   if(!portId||!date||isNaN(amount)||amount<=0){toast('กรุณากรอกข้อมูลให้ครบ',false);return;}
   const port=DB.fxPorts.find(p=>p.id===portId);
 
-  // บันทึกการถอน
-  DB.fxWithdrawals.push({id:uid(),portId,date,amount,note,dest});
+  // บันทึกการถอน — dest เก็บเป็น metadata เท่านั้น
+  DB.fxWithdrawals.push({id:uid(),portId,date,amount,note,dest,cat});
 
-  // โยกไปเงินสำรอง → เพิ่มรายรับอัตโนมัติ
+  // เฉพาะ "โยกไปเงินสำรอง" เท่านั้นที่เพิ่มในเงินสำรอง
   if(dest==='reserve'){
     DB.reserve.push({id:uid(),date,type:'income',cat:'รายได้ลงทุน',
       desc:`กำไร FX${port?' ('+port.name+')':''}${note?' — '+note:''}`,amount});
     toast(`บันทึกแล้ว ✅ เพิ่ม ${fB(amount)} ในเงินสำรอง`);
+  } else {
+    const label=dest==='expense'?'นำไปใช้จ่าย':'บันทึกการถอน';
+    toast(`${label} ${fB(amount)} ✅`);
   }
-  // ค่าใช้จ่าย → เพิ่มรายจ่ายอัตโนมัติ
-  else if(dest==='expense'){
-    DB.reserve.push({id:uid(),date,type:'expense',cat,
-      desc:`ใช้จ่ายจากกำไร FX${port?' ('+port.name+')':''}${note?' — '+note:''}`,amount:-amount});
-    toast(`บันทึกแล้ว ✅ เพิ่มรายจ่าย ${fB(amount)} ในเงินสำรอง`);
-  }
-  else { toast('บันทึกการถอนสำเร็จ'); }
 
   saveDB();cm('m-fw');rFx();rDash();
 }
